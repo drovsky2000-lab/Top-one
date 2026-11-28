@@ -1,0 +1,1092 @@
+--[[
+  CARAXIS PANEL v1.2.0 · Caraxers (PARTE 1/2)
+  Ejecutable para One Tap
+]]
+
+local Players = game:GetService("Players")
+local UIS = game:GetService("UserInputService")
+local RS = game:GetService("RunService")
+local TS = game:GetService("TweenService")
+local Debris = game:GetService("Debris")
+
+local LP = Players.LocalPlayer
+local Cam = workspace.CurrentCamera
+
+local Cfg = {
+	Title = "CARAXIS",
+	Sub = "by Caraxers",
+	Version = "v1.2.0",
+	TargetGame = "One Tap",
+	Discord = "https://discord.gg/5kqceFG2T",
+	ToggleKey = Enum.KeyCode.RightShift,
+
+	AimEnabled = true,
+	AimFOV = 200,
+	AimShowCircle = true,
+	AimColor = Color3.fromRGB(255, 42, 68),
+	AimLockedColor = Color3.fromRGB(64, 220, 142),
+
+	ESPEnabled = true,
+	ESPMaxDist = 99999,
+	ESPScanInterval = 2,
+}
+
+local BG        = Color3.fromRGB(8, 7, 11)
+local BG2       = Color3.fromRGB(15, 12, 20)
+local PANEL     = Color3.fromRGB(18, 15, 24)
+local PANEL2    = Color3.fromRGB(25, 21, 33)
+local CARD      = Color3.fromRGB(30, 26, 39)
+local CARD_ALT  = Color3.fromRGB(38, 32, 48)
+local LINE      = Color3.fromRGB(62, 54, 76)
+
+local RED       = Color3.fromRGB(196, 22, 44)
+local RED2      = Color3.fromRGB(246, 46, 68)
+local EMBER     = Color3.fromRGB(255, 110, 52)
+local EMBER_L   = Color3.fromRGB(255, 174, 122)
+local WARN_BG   = Color3.fromRGB(48, 20, 28)
+local WARN_BR   = Color3.fromRGB(248, 86, 98)
+
+local BONE      = Color3.fromRGB(248, 245, 239)
+local ASH       = Color3.fromRGB(164, 156, 176)
+local OK        = Color3.fromRGB(64, 218, 140)
+local DISC_1    = Color3.fromRGB(88, 101, 242)
+local DISC_2    = Color3.fromRGB(125, 86, 255)
+
+local function tw(o, t, p, s, d)
+	local anim = TS:Create(o, TweenInfo.new(t, s or Enum.EasingStyle.Quint, d or Enum.EasingDirection.Out), p)
+	anim:Play()
+	return anim
+end
+
+local function new(className, props, parent)
+	local inst = Instance.new(className)
+	for k, v in pairs(props) do
+		inst[k] = v
+	end
+	if parent then
+		inst.Parent = parent
+	end
+	return inst
+end
+
+local function round(o, r)
+	return new("UICorner", { CornerRadius = r or UDim.new(0, 10) }, o)
+end
+
+local function stroke(o, col, th, tr)
+	return new("UIStroke", {
+		Color = col,
+		Thickness = th or 1,
+		Transparency = tr or 0,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+	}, o)
+end
+
+local function label(parent, text, size, col, font, pos, sz, align)
+	return new("TextLabel", {
+		BackgroundTransparency = 1,
+		Text = text,
+		TextSize = size,
+		TextColor3 = col,
+		Font = font or Enum.Font.GothamMedium,
+		Position = pos or UDim2.new(),
+		Size = sz or UDim2.fromScale(1, 1),
+		TextXAlignment = align or Enum.TextXAlignment.Left,
+	}, parent)
+end
+
+local function getParentGui()
+	local ok, coreGui = pcall(function()
+		return game:GetService("CoreGui")
+	end)
+	if ok and coreGui then
+		local testOk = pcall(function()
+			local f = Instance.new("Folder")
+			f.Name = "CaraxisProbe"
+			f.Parent = coreGui
+			f:Destroy()
+		end)
+		if testOk then
+			return coreGui
+		end
+	end
+	return LP:WaitForChild("PlayerGui")
+end
+
+local rootParent = getParentGui()
+if rootParent:FindFirstChild("CaraxisPanel") then
+	rootParent.CaraxisPanel:Destroy()
+end
+
+local gui = new("ScreenGui", {
+	Name = "CaraxisPanel",
+	ResetOnSpawn = false,
+	IgnoreGuiInset = true,
+	ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+	DisplayOrder = 999,
+}, rootParent)
+
+local W, H = 626, 482
+local main = new("Frame", {
+	Name = "MainWindow",
+	Size = UDim2.fromOffset(W, H),
+	Position = UDim2.fromScale(0.5, 0.5),
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	BackgroundColor3 = BG,
+	ClipsDescendants = true,
+	BorderSizePixel = 0,
+	Active = true,
+}, gui)
+round(main, UDim.new(0, 18))
+
+local uiScale = new("UIScale", { Scale = 1 }, main)
+local function refreshScale()
+	local activeCam = workspace.CurrentCamera or Cam
+	local vp = activeCam and activeCam.ViewportSize or Vector2.new(1280, 720)
+	local sx = (vp.X - 24) / W
+	local sy = (vp.Y - 24) / H
+	uiScale.Scale = math.clamp(math.min(sx, sy, 1), 0.54, 1)
+end
+refreshScale()
+if Cam then
+	Cam:GetPropertyChangedSignal("ViewportSize"):Connect(refreshScale)
+end
+
+local border = stroke(main, Color3.new(1, 1, 1), 2, 0.06)
+local bgrad = new("UIGradient", {
+	Rotation = 0,
+	Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, RED2),
+		ColorSequenceKeypoint.new(0.25, BG2),
+		ColorSequenceKeypoint.new(0.5, EMBER_L),
+		ColorSequenceKeypoint.new(0.75, BG2),
+		ColorSequenceKeypoint.new(1, RED2),
+	}),
+}, border)
+
+new("UIGradient", {
+	Rotation = 135,
+	Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, BG2),
+		ColorSequenceKeypoint.new(0.55, BG),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(26, 11, 18)),
+	}),
+}, main)
+
+local fx = new("Frame", {
+	Name = "EmberFX",
+	Size = UDim2.fromScale(1, 1),
+	BackgroundTransparency = 1,
+	ZIndex = 1,
+	ClipsDescendants = true,
+}, main)
+
+local bar = new("Frame", {
+	Name = "Header",
+	Size = UDim2.new(1, 0, 0, 68),
+	BackgroundColor3 = PANEL,
+	BorderSizePixel = 0,
+	ZIndex = 3,
+}, main)
+new("UIGradient", {
+	Rotation = 90,
+	Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, PANEL2),
+		ColorSequenceKeypoint.new(1, BG),
+	}),
+}, bar)
+
+local barLine = new("Frame", {
+	Size = UDim2.new(1, 0, 0, 1),
+	Position = UDim2.new(0, 0, 1, -1),
+	BackgroundColor3 = Color3.new(1, 1, 1),
+	BorderSizePixel = 0,
+}, bar)
+new("UIGradient", {
+	Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, BG),
+		ColorSequenceKeypoint.new(0.2, RED2),
+		ColorSequenceKeypoint.new(0.5, EMBER_L),
+		ColorSequenceKeypoint.new(0.8, RED2),
+		ColorSequenceKeypoint.new(1, BG),
+	}),
+}, barLine)
+
+local logoBox = new("Frame", {
+	Size = UDim2.fromOffset(46, 46),
+	Position = UDim2.fromOffset(16, 11),
+	BackgroundColor3 = RED,
+	BorderSizePixel = 0,
+}, bar)
+round(logoBox, UDim.new(0, 12))
+new("UIGradient", { Rotation = 45, Color = ColorSequence.new(RED2, Color3.fromRGB(110, 10, 20)) }, logoBox)
+stroke(logoBox, EMBER_L, 1.5, 0.25)
+
+local logoText = label(logoBox, "C", 24, BONE, Enum.Font.GothamBlack, UDim2.new(), UDim2.fromScale(1, 1), Enum.TextXAlignment.Center)
+logoText.TextStrokeTransparency = 0.65
+
+local titleLbl = label(bar, Cfg.Title, 20, BONE, Enum.Font.GothamBlack, UDim2.fromOffset(74, 12), UDim2.fromOffset(180, 24))
+new("UIGradient", { Color = ColorSequence.new(BONE, EMBER_L) }, titleLbl)
+label(bar, Cfg.Sub .. "  •  " .. Cfg.Version, 11, ASH, Enum.Font.GothamMedium, UDim2.fromOffset(75, 38), UDim2.fromOffset(220, 16))
+
+local pillStatus = new("Frame", {
+	Size = UDim2.fromOffset(102, 28),
+	Position = UDim2.new(1, -204, 0.5, -14),
+	BackgroundColor3 = CARD,
+	BorderSizePixel = 0,
+}, bar)
+round(pillStatus, UDim.new(1, 0))
+stroke(pillStatus, LINE, 1, 0.15)
+
+local dotStatus = new("Frame", {
+	Size = UDim2.fromOffset(7, 7),
+	Position = UDim2.new(0, 11, 0.5, -3.5),
+	BackgroundColor3 = OK,
+	BorderSizePixel = 0,
+}, pillStatus)
+round(dotStatus, UDim.new(1, 0))
+
+local countLbl = label(pillStatus, "0 online", 11, BONE, Enum.Font.GothamBold, UDim2.fromOffset(24, 0), UDim2.new(1, -28, 1, 0), Enum.TextXAlignment.Left)
+
+local function barBtn(text, xPos, isClose)
+	local b = new("TextButton", {
+		Size = UDim2.fromOffset(36, 36),
+		Position = UDim2.new(1, xPos, 0.5, -18),
+		BackgroundColor3 = CARD,
+		Text = text,
+		TextColor3 = BONE,
+		Font = Enum.Font.GothamBold,
+		TextSize = 15,
+		AutoButtonColor = false,
+	}, bar)
+	round(b, UDim.new(0, 10))
+	local s = stroke(b, LINE, 1, 0.15)
+	b.MouseEnter:Connect(function()
+		tw(b, 0.15, { BackgroundColor3 = isClose and RED2 or RED })
+		tw(s, 0.15, { Color = EMBER_L, Transparency = 0 })
+	end)
+	b.MouseLeave:Connect(function()
+		tw(b, 0.15, { BackgroundColor3 = CARD })
+		tw(s, 0.15, { Color = LINE, Transparency = 0.15 })
+	end)
+	return b
+end
+
+local minBtn = barBtn("–", -94, false)
+local closeBtn = barBtn("✕", -50, true)
+
+local body = new("Frame", {
+	Name = "Body",
+	Size = UDim2.new(1, 0, 1, -68),
+	Position = UDim2.fromOffset(0, 68),
+	BackgroundTransparency = 1,
+	ZIndex = 2,
+}, main)
+
+local side = new("Frame", {
+	Name = "Sidebar",
+	Size = UDim2.new(0, 180, 1, 0),
+	BackgroundColor3 = PANEL,
+	BackgroundTransparency = 0.1,
+	BorderSizePixel = 0,
+}, body)
+new("UIGradient", { Rotation = 90, Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, PANEL2), ColorSequenceKeypoint.new(1, PANEL) }) }, side)
+new("Frame", { Size = UDim2.new(0, 1, 1, 0), Position = UDim2.new(1, -1, 0, 0), BackgroundColor3 = LINE, BorderSizePixel = 0 }, side)
+
+local ind = new("Frame", {
+	Name = "TabIndicator",
+	Size = UDim2.new(1, -24, 0, 42),
+	Position = UDim2.fromOffset(12, 16),
+	BackgroundColor3 = RED,
+	BorderSizePixel = 0,
+}, side)
+round(ind, UDim.new(0, 11))
+new("UIGradient", { Rotation = 45, Color = ColorSequence.new(RED2, Color3.fromRGB(115, 10, 20)) }, ind)
+stroke(ind, EMBER_L, 1, 0.4)
+
+local sideFooter = new("Frame", {
+	Size = UDim2.new(1, -24, 0, 44),
+	Position = UDim2.new(0, 12, 1, -56),
+	BackgroundColor3 = CARD,
+	BorderSizePixel = 0,
+}, side)
+round(sideFooter, UDim.new(0, 10))
+stroke(sideFooter, LINE, 1, 0.25)
+label(sideFooter, "TARGET: " .. string.upper(Cfg.TargetGame), 10, EMBER_L, Enum.Font.GothamBold, UDim2.fromOffset(10, 7), UDim2.new(1, -20, 0, 14), Enum.TextXAlignment.Left)
+label(sideFooter, "RightShift · Minimizar", 10, ASH, Enum.Font.Gotham, UDim2.fromOffset(10, 22), UDim2.new(1, -20, 0, 14), Enum.TextXAlignment.Left)
+
+local content = new("Frame", {
+	Name = "PagesContainer",
+	Size = UDim2.new(1, -180, 1, 0),
+	Position = UDim2.fromOffset(180, 0),
+	BackgroundTransparency = 1,
+	ClipsDescendants = true,
+}, body)
+
+local pages, tabs, order = {}, {}, {}
+
+local function newPage(name)
+	local p = new("ScrollingFrame", {
+		Name = name .. "Page",
+		Size = UDim2.new(1, -32, 1, -28),
+		Position = UDim2.fromOffset(16, 14),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ScrollBarThickness = 3,
+		ScrollBarImageColor3 = RED2,
+		CanvasSize = UDim2.new(),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		Visible = false,
+	}, content)
+	new("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }, p)
+
+	local idx = #order + 1
+	order[idx] = name
+	pages[name] = p
+
+	local t = new("TextButton", {
+		Name = name .. "Tab",
+		Size = UDim2.new(1, -24, 0, 42),
+		Position = UDim2.fromOffset(12, 16 + (idx - 1) * 48),
+		BackgroundTransparency = 1,
+		Text = "    " .. name,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = ASH,
+		Font = Enum.Font.GothamBold,
+		TextSize = 13,
+		AutoButtonColor = false,
+	}, side)
+	tabs[name] = t
+	t.MouseButton1Click:Connect(function() _G.__cxSwitch(name) end)
+	return p
+end
+
+function _G.__cxSwitch(name)
+	for i, n in ipairs(order) do
+		local active = (n == name)
+		tw(tabs[n], 0.2, { TextColor3 = active and BONE or ASH })
+		if active then
+			tw(ind, 0.35, { Position = UDim2.fromOffset(12, 16 + (i - 1) * 48) }, Enum.EasingStyle.Back)
+			pages[n].Visible = true
+			pages[n].Position = UDim2.fromOffset(30, 14)
+			tw(pages[n], 0.28, { Position = UDim2.fromOffset(16, 14) })
+		else
+			pages[n].Visible = false
+		end
+	end
+end
+
+local function row(page, h)
+	local r = new("Frame", { Size = UDim2.new(1, -4, 0, h), BackgroundColor3 = CARD, BorderSizePixel = 0 }, page)
+	round(r, UDim.new(0, 12))
+	stroke(r, LINE, 1, 0.15)
+	return r
+end
+
+local function addCard(page, title, text, height)
+	local c = row(page, height or 172)
+	new("UIGradient", { Rotation = 135, Color = ColorSequence.new(CARD_ALT, CARD) }, c)
+	local accent = new("Frame", {
+		Size = UDim2.new(0, 4, 1, -24),
+		Position = UDim2.fromOffset(0, 12),
+		BackgroundColor3 = RED2,
+		BorderSizePixel = 0,
+	}, c)
+	round(accent, UDim.new(1, 0))
+	new("UIGradient", { Rotation = 90, Color = ColorSequence.new(EMBER_L, RED2) }, accent)
+	label(c, title, 15, BONE, Enum.Font.GothamBold, UDim2.fromOffset(20, 14), UDim2.new(1, -36, 0, 22))
+	local bodyLbl = label(c, text, 12, ASH, Enum.Font.Gotham, UDim2.fromOffset(20, 40), UDim2.new(1, -36, 1, -48))
+	bodyLbl.TextWrapped = true
+	bodyLbl.TextYAlignment = Enum.TextYAlignment.Top
+	return c
+end
+
+local function addToggle(page, name, sub, default, cb)
+	local r = row(page, 58)
+	new("UIGradient", { Rotation = 180, Color = ColorSequence.new(CARD_ALT, CARD) }, r)
+	local state = default
+	label(r, name, 14, BONE, Enum.Font.GothamBold, UDim2.fromOffset(18, 10), UDim2.new(1, -104, 0, 18))
+	label(r, sub, 11, ASH, Enum.Font.Gotham, UDim2.fromOffset(18, 30), UDim2.new(1, -104, 0, 16))
+	local pill = new("TextButton", {
+		Size = UDim2.fromOffset(48, 24),
+		Position = UDim2.new(1, -64, 0.5, -12),
+		Text = "",
+		AutoButtonColor = false,
+		BackgroundColor3 = state and RED or Color3.fromRGB(48, 43, 58),
+	}, r)
+	round(pill, UDim.new(1, 0))
+	local ps = stroke(pill, state and RED2 or LINE, 1, 0.2)
+	local knob = new("Frame", {
+		Size = UDim2.fromOffset(18, 18),
+		Position = state and UDim2.fromOffset(27, 3) or UDim2.fromOffset(3, 3),
+		BackgroundColor3 = state and Color3.new(1, 1, 1) or ASH,
+	}, pill)
+	round(knob, UDim.new(1, 0))
+	pill.MouseButton1Click:Connect(function()
+		state = not state
+		tw(pill, 0.2, { BackgroundColor3 = state and RED or Color3.fromRGB(48, 43, 58) })
+		tw(knob, 0.25, {
+			Position = state and UDim2.fromOffset(27, 3) or UDim2.fromOffset(3, 3),
+			BackgroundColor3 = state and Color3.new(1, 1, 1) or ASH,
+		}, Enum.EasingStyle.Back)
+		tw(ps, 0.15, { Color = state and RED2 or LINE })
+		cb(state)
+	end)
+end
+
+local function addSlider(page, name, min, max, default, cb)
+	local r = row(page, 68)
+	new("UIGradient", { Rotation = 180, Color = ColorSequence.new(CARD_ALT, CARD) }, r)
+	label(r, name, 13, BONE, Enum.Font.GothamBold, UDim2.fromOffset(18, 11), UDim2.new(1, -110, 0, 18))
+	local val = label(r, tostring(default), 13, EMBER_L, Enum.Font.GothamBold, UDim2.new(1, -82, 0, 11), UDim2.fromOffset(64, 18), Enum.TextXAlignment.Right)
+	local track = new("Frame", {
+		Size = UDim2.new(1, -36, 0, 6),
+		Position = UDim2.fromOffset(18, 45),
+		BackgroundColor3 = Color3.fromRGB(48, 43, 58),
+	}, r)
+	round(track, UDim.new(1, 0))
+	local f0 = math.clamp((default - min) / math.max(max - min, 1), 0, 1)
+	local fill = new("Frame", { Size = UDim2.fromScale(f0, 1), BackgroundColor3 = RED2 }, track)
+	round(fill, UDim.new(1, 0))
+	new("UIGradient", { Color = ColorSequence.new(RED2, EMBER_L) }, fill)
+	local knob = new("Frame", {
+		Size = UDim2.fromOffset(14, 14),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(f0, 0, 0.5, 0),
+		BackgroundColor3 = BONE,
+	}, track)
+	round(knob, UDim.new(1, 0))
+	stroke(knob, RED2, 2)
+	local draggingSlider = false
+	local function setFromX(x)
+		local f = math.clamp((x - track.AbsolutePosition.X) / math.max(track.AbsoluteSize.X, 1), 0, 1)
+		local v = math.floor(min + (max - min) * f + 0.5)
+		local exactF = math.clamp((v - min) / math.max(max - min, 1), 0, 1)
+		fill.Size = UDim2.fromScale(exactF, 1)
+		knob.Position = UDim2.new(exactF, 0, 0.5, 0)
+		val.Text = tostring(v)
+		cb(v)
+	end
+	track.InputBegan:Connect(function(i)
+		if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+			draggingSlider = true; setFromX(i.Position.X)
+		end
+	end)
+	UIS.InputEnded:Connect(function(i)
+		if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+			draggingSlider = false
+		end
+	end)
+	UIS.InputChanged:Connect(function(i)
+		if draggingSlider and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then
+			setFromX(i.Position.X)
+		end
+	end)
+end
+
+local function addButton(page, text, cb, color1, color2)
+	color1 = color1 or RED
+	color2 = color2 or Color3.fromRGB(115, 10, 20)
+	local b = new("TextButton", {
+		Size = UDim2.new(1, -4, 0, 48),
+		BackgroundColor3 = color1,
+		Text = text,
+		TextColor3 = Color3.new(1, 1, 1),
+		Font = Enum.Font.GothamBold,
+		TextSize = 13,
+		AutoButtonColor = false,
+		ClipsDescendants = true,
+	}, page)
+	round(b, UDim.new(0, 12))
+	new("UIGradient", { Rotation = 45, Color = ColorSequence.new(color1, color2) }, b)
+	local bs = stroke(b, BONE, 1, 0.65)
+	b.MouseEnter:Connect(function() tw(bs, 0.15, { Transparency = 0.15 }) end)
+	b.MouseLeave:Connect(function() tw(bs, 0.15, { Transparency = 0.65 }) end)
+	b.MouseButton1Click:Connect(function() cb(b) end)
+	return b
+end
+
+local warningOverlay = new("Frame", {
+	Name = "StartupWarning",
+	Size = UDim2.fromScale(1, 1),
+	BackgroundColor3 = Color3.fromRGB(5, 4, 8),
+	BackgroundTransparency = 0.28,
+	ZIndex = 20,
+	Active = true,
+}, gui)
+
+local warnBox = new("Frame", {
+	Size = UDim2.fromOffset(446, 236),
+	Position = UDim2.fromScale(0.5, 0.5),
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	BackgroundColor3 = PANEL2,
+	BorderSizePixel = 0,
+	ZIndex = 21,
+}, warningOverlay)
+round(warnBox, UDim.new(0, 16))
+stroke(warnBox, WARN_BR, 1.8, 0.1)
+new("UIGradient", { Rotation = 135, Color = ColorSequence.new(CARD_ALT, PANEL2) }, warnBox)
+
+local warnScale = new("UIScale", { Scale = 1 }, warnBox)
+local function refreshWarnScale()
+	local activeCam = workspace.CurrentCamera or Cam
+	local vp = activeCam and activeCam.ViewportSize or Vector2.new(1280, 720)
+	warnScale.Scale = math.clamp(math.min((vp.X - 28) / 446, (vp.Y - 28) / 236, 1), 0.58, 1)
+end
+refreshWarnScale()
+if Cam then Cam:GetPropertyChangedSignal("ViewportSize"):Connect(refreshWarnScale) end
+
+local warnBadge = new("Frame", {
+	Size = UDim2.fromOffset(126, 24),
+	Position = UDim2.fromOffset(18, 16),
+	BackgroundColor3 = WARN_BG,
+	BorderSizePixel = 0,
+	ZIndex = 22,
+}, warnBox)
+round(warnBadge, UDim.new(1, 0))
+stroke(warnBadge, WARN_BR, 1, 0.25)
+label(warnBadge, "AVISO · ONE TAP", 11, EMBER_L, Enum.Font.GothamBold, UDim2.new(), UDim2.fromScale(1, 1), Enum.TextXAlignment.Center).ZIndex = 23
+label(warnBox, "Uso exclusivo en One Tap", 17, BONE, Enum.Font.GothamBold, UDim2.fromOffset(18, 48), UDim2.new(1, -36, 0, 24)).ZIndex = 22
+
+local warnBody = label(
+	warnBox,
+	"Este panel es únicamente para One Tap y funciona correctamente aquí. Utilízalo con precaución y no lo uses en otros juegos para evitar poner en riesgo tus cuentas.",
+	12, ASH, Enum.Font.Gotham, UDim2.fromOffset(18, 78), UDim2.new(1, -36, 0, 88)
+)
+warnBody.TextWrapped = true
+warnBody.TextYAlignment = Enum.TextYAlignment.Top
+warnBody.ZIndex = 22
+
+local acceptWarnBtn = new("TextButton", {
+	Size = UDim2.new(1, -36, 0, 42),
+	Position = UDim2.new(0, 18, 1, -60),
+	BackgroundColor3 = RED,
+	Text = "Entendido · Continuar",
+	TextColor3 = BONE,
+	Font = Enum.Font.GothamBold,
+	TextSize = 13,
+	AutoButtonColor = false,
+	ZIndex = 22,
+}, warnBox)
+round(acceptWarnBtn, UDim.new(0, 11))
+stroke(acceptWarnBtn, EMBER_L, 1, 0.4)
+acceptWarnBtn.MouseButton1Click:Connect(function()
+	tw(warnBox, 0.2, { Position = UDim2.new(0.5, 0, 0.5, 18) })
+	tw(warningOverlay, 0.22, { BackgroundTransparency = 1 }).Completed:Connect(function()
+		if warningOverlay then warningOverlay:Destroy() end
+	end)
+end)
+
+_G.__cxData = {
+	Players = Players, UIS = UIS, RS = RS, TS = TS, Debris = Debris,
+	LP = LP, Cam = Cam, Cfg = Cfg, gui = gui, main = main, bar = bar,
+	minBtn = minBtn, closeBtn = closeBtn, fx = fx, bgrad = bgrad,
+	countLbl = countLbl, uiScale = uiScale, refreshScale = refreshScale,
+	W = W, H = H, tw = tw, new = new, round = round, stroke = stroke, label = label,
+	RED2 = RED2, EMBER = EMBER, EMBER_L = EMBER_L, BONE = BONE, PANEL2 = PANEL2,
+	OK = OK, DISC_1 = DISC_1, DISC_2 = DISC_2, newPage = newPage,
+	addCard = addCard, addToggle = addToggle, addSlider = addSlider, addButton = addButton,
+}
+--[[
+  CARAXIS PANEL v1.2.0 · Caraxers (PARTE 2/2)
+  Aimbot móvil rápido + ESP + Bolita arrastrable
+]]
+
+local D = _G.__cxData
+local Players, UIS, RS, Debris = D.Players, D.UIS, D.RS, D.Debris
+local LP, Cfg, gui, main, bar = D.LP, D.Cfg, D.gui, D.main, D.bar
+local tw, new, round, stroke, label = D.tw, D.new, D.round, D.stroke, D.label
+local RED2, EMBER, EMBER_L, BONE, PANEL2 = D.RED2, D.EMBER, D.EMBER_L, D.BONE, D.PANEL2
+local OK, DISC_1, DISC_2 = D.OK, D.DISC_1, D.DISC_2
+local W, H = D.W, D.H
+
+local aimCircle = new("Frame", {
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.fromScale(0.5, 0.5),
+	Size = UDim2.fromOffset(Cfg.AimFOV * 2, Cfg.AimFOV * 2),
+	BackgroundTransparency = 1,
+	ZIndex = 1,
+	Visible = Cfg.AimShowCircle,
+}, gui)
+local aimCircleStroke = stroke(aimCircle, Cfg.AimColor, 2, 0.2)
+round(aimCircle, UDim.new(1, 0))
+
+local aimDot = new("Frame", {
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.fromScale(0.5, 0.5),
+	Size = UDim2.fromOffset(4, 4),
+	BackgroundColor3 = Cfg.AimColor,
+	BorderSizePixel = 0,
+	ZIndex = 2,
+	Visible = Cfg.AimShowCircle,
+}, gui)
+round(aimDot, UDim.new(1, 0))
+
+local function getCharData(p)
+	if not p or p == LP then return nil end
+	local c = p.Character
+	if not c then return nil end
+	local hum = c:FindFirstChildOfClass("Humanoid")
+	if not hum or hum.Health <= 0 then return nil end
+	local hrp = c:FindFirstChild("HumanoidRootPart")
+	if not hrp then return nil end
+	return c, hum, hrp
+end
+
+local function getTargetPoint(c, hrp)
+	local chest = c:FindFirstChild("UpperTorso") or c:FindFirstChild("Torso")
+	return chest and chest.Position or hrp.Position
+end
+
+local function isVisible(camPos, targetPos, targetChar)
+	local dir = targetPos - camPos
+	if dir.Magnitude < 0.1 then return false end
+	local ok, result = pcall(function()
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		params.FilterDescendantsInstances = LP.Character and { LP.Character } or {}
+		params.IgnoreWater = true
+		return workspace:Raycast(camPos, dir, params)
+	end)
+	if ok then
+		if not result then return true end
+		local part = result.Instance
+		if not part then return true end
+		return part:IsDescendantOf(targetChar) or (LP.Character and part:IsDescendantOf(LP.Character))
+	end
+	local ok2, hit = pcall(function()
+		return workspace:FindPartOnRay(Ray.new(camPos, dir), LP.Character, false, true)
+	end)
+	if not ok2 or not hit then return true end
+	return hit:IsDescendantOf(targetChar) or (LP.Character and hit:IsDescendantOf(LP.Character))
+end
+
+local function getTargetInCircle()
+	local activeCam = workspace.CurrentCamera or D.Cam
+	if not activeCam then return nil end
+	local vp = activeCam.ViewportSize
+	local center = Vector2.new(vp.X / 2, vp.Y / 2)
+	local camPos = activeCam.CFrame.Position
+	local bestPos, bestDist = nil, math.huge
+
+	for _, p in ipairs(Players:GetPlayers()) do
+		if p ~= LP then
+			local c, _, hrp = getCharData(p)
+			if c and hrp then
+				local targetPos = getTargetPoint(c, hrp)
+				local sp3, onScreen = activeCam:WorldToViewportPoint(targetPos)
+				if onScreen then
+					local d = (Vector2.new(sp3.X, sp3.Y) - center).Magnitude
+					if d <= Cfg.AimFOV and d < bestDist and isVisible(camPos, targetPos, c) then
+						bestDist, bestPos = d, targetPos
+					end
+				end
+			end
+		end
+	end
+	return bestPos
+end
+
+local espContainer = new("Frame", {
+	Name = "ESPContainer",
+	Size = UDim2.fromScale(1, 1),
+	BackgroundTransparency = 1,
+	ZIndex = 0,
+}, gui)
+local espData = {}
+
+local function removeESP(p)
+	local e = espData[p]
+	if not e then return end
+	if e.root then pcall(function() e.root:Destroy() end) end
+	espData[p] = nil
+end
+
+local function createESP(p)
+	if p == LP or espData[p] then return end
+	local root = new("Frame", {
+		Size = UDim2.fromOffset(0, 0),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ZIndex = 5,
+		Visible = false,
+	}, espContainer)
+
+	local brackets = {}
+	local function mkLine() return new("Frame", { BackgroundColor3 = RED2, BorderSizePixel = 0 }, root) end
+	local th, len = 2, 16
+	brackets.tlH = mkLine() brackets.tlH.Size = UDim2.fromOffset(len, th) brackets.tlH.AnchorPoint = Vector2.new(0, 0)
+	brackets.tlV = mkLine() brackets.tlV.Size = UDim2.fromOffset(th, len) brackets.tlV.AnchorPoint = Vector2.new(0, 0)
+	brackets.trH = mkLine() brackets.trH.Size = UDim2.fromOffset(len, th) brackets.trH.AnchorPoint = Vector2.new(1, 0)
+	brackets.trV = mkLine() brackets.trV.Size = UDim2.fromOffset(th, len) brackets.trV.AnchorPoint = Vector2.new(1, 0)
+	brackets.blH = mkLine() brackets.blH.Size = UDim2.fromOffset(len, th) brackets.blH.AnchorPoint = Vector2.new(0, 1)
+	brackets.blV = mkLine() brackets.blV.Size = UDim2.fromOffset(th, len) brackets.blV.AnchorPoint = Vector2.new(0, 1)
+	brackets.brH = mkLine() brackets.brH.Size = UDim2.fromOffset(len, th) brackets.brH.AnchorPoint = Vector2.new(1, 1)
+	brackets.brV = mkLine() brackets.brV.Size = UDim2.fromOffset(th, len) brackets.brV.AnchorPoint = Vector2.new(1, 1)
+
+	local nameLbl = label(root, p.Name, 12, BONE, Enum.Font.GothamBold, UDim2.new(0.5, 0, 0, -4), UDim2.fromOffset(150, 16), Enum.TextXAlignment.Center)
+	nameLbl.AnchorPoint = Vector2.new(0.5, 1)
+	nameLbl.TextStrokeTransparency = 0
+	nameLbl.TextStrokeColor3 = Color3.new(0, 0, 0)
+	nameLbl.ZIndex = 6
+
+	local distLbl = label(root, "", 11, EMBER_L, Enum.Font.GothamBold, UDim2.new(0.5, 0, 1, 4), UDim2.fromOffset(80, 14), Enum.TextXAlignment.Center)
+	distLbl.AnchorPoint = Vector2.new(0.5, 0)
+	distLbl.TextStrokeTransparency = 0
+	distLbl.TextStrokeColor3 = Color3.new(0, 0, 0)
+	distLbl.ZIndex = 6
+
+	espData[p] = { root = root, brackets = brackets, nameLbl = nameLbl, distLbl = distLbl }
+end
+
+local function clearAllESP()
+	for p in pairs(espData) do removeESP(p) end
+end
+
+local function rescanAllPlayers()
+	D.countLbl.Text = #Players:GetPlayers() .. " online"
+	if not Cfg.ESPEnabled then return end
+	local currentSet = {}
+	for _, p in ipairs(Players:GetPlayers()) do
+		if p ~= LP then
+			currentSet[p] = true
+			if not espData[p] then createESP(p) end
+		end
+	end
+	for p in pairs(espData) do
+		if not currentSet[p] then removeESP(p) end
+	end
+end
+
+local function updateESP()
+	local activeCam = workspace.CurrentCamera or D.Cam
+	if not activeCam then return end
+	local camPos = activeCam.CFrame.Position
+	for p, e in pairs(espData) do
+		if not e.root or not e.root.Parent then espData[p] = nil continue end
+		local c = p.Character
+		if not c then e.root.Visible = false continue end
+		local hum = c:FindFirstChildOfClass("Humanoid")
+		local head = c:FindFirstChild("Head")
+		local hrp = c:FindFirstChild("HumanoidRootPart")
+		local torso = c:FindFirstChild("UpperTorso") or c:FindFirstChild("Torso") or hrp
+		if not hum or hum.Health <= 0 or not head or not hrp or not torso then
+			e.root.Visible = false continue
+		end
+		local dist = (camPos - head.Position).Magnitude
+		if not Cfg.ESPEnabled or dist > Cfg.ESPMaxDist then
+			e.root.Visible = false continue
+		end
+		local headPos, headOn = activeCam:WorldToViewportPoint(head.Position + Vector3.new(0, 0.5, 0))
+		local hrpPos, hrpOn = activeCam:WorldToViewportPoint(hrp.Position - Vector3.new(0, 2.5, 0))
+		local torsoPos, torsoOn = activeCam:WorldToViewportPoint(torso.Position)
+		if not headOn or not hrpOn or not torsoOn then
+			e.root.Visible = false continue
+		end
+		local screenWidth = math.clamp(2000 / math.max(dist, 5), 24, 300)
+		local screenHeight = math.clamp(math.abs(hrpPos.Y - headPos.Y) + 10, 40, 700)
+		local cx, cy = torsoPos.X, (headPos.Y + hrpPos.Y) / 2
+		e.root.Visible = true
+		e.root.Position = UDim2.fromOffset(cx - screenWidth / 2, cy - screenHeight / 2)
+		e.root.Size = UDim2.fromOffset(screenWidth, screenHeight)
+		e.brackets.tlH.Position = UDim2.new(0, 0, 0, 0)
+		e.brackets.tlV.Position = UDim2.new(0, 0, 0, 0)
+		e.brackets.trH.Position = UDim2.new(1, 0, 0, 0)
+		e.brackets.trV.Position = UDim2.new(1, 0, 0, 0)
+		e.brackets.blH.Position = UDim2.new(0, 0, 1, 0)
+		e.brackets.blV.Position = UDim2.new(0, 0, 1, 0)
+		e.brackets.brH.Position = UDim2.new(1, 0, 1, 0)
+		e.brackets.brV.Position = UDim2.new(1, 0, 1, 0)
+		for _, b in pairs(e.brackets) do b.BackgroundColor3 = RED2 end
+		e.nameLbl.Text = p.Name
+		e.nameLbl.TextColor3 = BONE
+		e.distLbl.Text = math.floor(dist) .. "m"
+		e.distLbl.TextColor3 = EMBER_L
+	end
+end
+
+local aimHeld = false
+local activeTouches = {}
+local function refreshAimHeld()
+	aimHeld = false
+	for _ in pairs(activeTouches) do aimHeld = true; return end
+end
+
+UIS.InputBegan:Connect(function(i)
+	if i.UserInputType == Enum.UserInputType.MouseButton1
+		or i.UserInputType == Enum.UserInputType.MouseButton2
+		or i.UserInputType == Enum.UserInputType.Touch then
+		activeTouches[i] = true
+		refreshAimHeld()
+	end
+end)
+
+UIS.InputEnded:Connect(function(i)
+	if activeTouches[i] then activeTouches[i] = nil; refreshAimHeld() end
+end)
+
+UIS.TouchEnded:Connect(function(touch)
+	if activeTouches[touch] then activeTouches[touch] = nil; refreshAimHeld() end
+end)
+
+local infoPage, aimPage, espPage = D.newPage("Información"), D.newPage("Aimbot"), D.newPage("ESP")
+
+D.addCard(
+	infoPage,
+	"Caraxers · Caraxis",
+	"© Caraxers · Todos los derechos reservados.\n\n" ..
+	"Panel: " .. Cfg.Title .. " (" .. Cfg.Version .. ")\n" ..
+	"Juego: " .. Cfg.TargetGame .. " · Úsalo con precaución.\n\n" ..
+	"Copia el enlace de Discord para enterarte de futuras actualizaciones y novedades.",
+	172
+)
+
+D.addButton(infoPage, "Copiar enlace de Discord", function(b)
+	local old = b.Text
+	pcall(function() if setclipboard then setclipboard(Cfg.Discord) end end)
+	b.Text = "Enlace de Discord copiado"
+	tw(b, 0.15, { BackgroundColor3 = OK })
+	task.delay(1.8, function()
+		if b and b.Parent then
+			b.Text = old
+			tw(b, 0.15, { BackgroundColor3 = DISC_1 })
+		end
+	end)
+end, DISC_1, DISC_2)
+
+D.addToggle(aimPage, "Lock Aim", "Apunta directo al objetivo dentro del FOV al disparar", Cfg.AimEnabled, function(on)
+	Cfg.AimEnabled = on
+end)
+D.addToggle(aimPage, "Mostrar círculo", "Muestra el radio FOV y el punto central", Cfg.AimShowCircle, function(on)
+	Cfg.AimShowCircle = on
+	aimCircle.Visible = on and Cfg.AimEnabled
+	aimDot.Visible = on and Cfg.AimEnabled
+end)
+D.addSlider(aimPage, "FOV Radius", 40, 500, Cfg.AimFOV, function(v)
+	Cfg.AimFOV = v
+	aimCircle.Size = UDim2.fromOffset(v * 2, v * 2)
+end)
+
+D.addToggle(espPage, "ESP Enabled", "Muestra marcos, nombre y distancia", Cfg.ESPEnabled, function(on)
+	Cfg.ESPEnabled = on
+	if on then rescanAllPlayers() else clearAllESP() end
+end)
+D.addSlider(espPage, "Re-scan cada (seg)", 1, 10, Cfg.ESPScanInterval, function(v)
+	Cfg.ESPScanInterval = v
+end)
+
+_G.__cxSwitch("Información")
+
+local function inWindow() return main.Visible and main.AbsoluteSize.Y > 100 end
+task.spawn(function()
+	local rng = Random.new()
+	while gui.Parent do
+		task.wait(0.28)
+		if inWindow() then
+			local s = rng:NextInteger(3, 5)
+			local ember = new("Frame", {
+				Size = UDim2.fromOffset(s, s),
+				Position = UDim2.fromOffset(rng:NextInteger(0, W), H + 6),
+				BackgroundColor3 = EMBER,
+				BackgroundTransparency = 0.25,
+				BorderSizePixel = 0,
+			}, D.fx)
+			round(ember, UDim.new(1, 0))
+			local dur = rng:NextNumber(3.5, 6.2)
+			tw(ember, dur, {
+				Position = UDim2.fromOffset(ember.Position.X.Offset + rng:NextInteger(-36, 36), -10),
+				BackgroundTransparency = 1,
+			}, Enum.EasingStyle.Linear)
+			Debris:AddItem(ember, dur + 0.1)
+		end
+	end
+end)
+
+local function snapToTarget()
+	if not Cfg.AimEnabled or not aimHeld then return end
+	pcall(function()
+		local activeCam = workspace.CurrentCamera or D.Cam
+		if not activeCam then return end
+		local targetPos = getTargetInCircle()
+		if targetPos then
+			activeCam.CFrame = CFrame.lookAt(activeCam.CFrame.Position, targetPos)
+		end
+	end)
+end
+
+pcall(function()
+	RS:BindToRenderStep("CaraxisMobileAim", Enum.RenderPriority.Camera.Value + 2, snapToTarget)
+end)
+
+local espTimer, scanTimer = 0, 0
+RS.RenderStepped:Connect(function(dt)
+	D.bgrad.Rotation = (D.bgrad.Rotation + dt * 85) % 360
+	pcall(function()
+		local show = Cfg.AimEnabled and Cfg.AimShowCircle
+		aimCircle.Visible = show
+		aimDot.Visible = show
+		if Cfg.AimEnabled then
+			local targetPos = getTargetInCircle()
+			if show then
+				local col = targetPos and (aimHeld and Cfg.AimLockedColor or Cfg.AimColor) or Color3.fromRGB(125, 28, 44)
+				aimCircleStroke.Color = col
+				aimDot.BackgroundColor3 = col
+			end
+			if aimHeld then snapToTarget() end
+		end
+		espTimer = espTimer + dt
+		if espTimer >= 1 / 60 then espTimer = 0; updateESP() end
+		scanTimer = scanTimer + dt
+		if scanTimer >= Cfg.ESPScanInterval then scanTimer = 0; rescanAllPlayers() end
+	end)
+end)
+
+local function hookPlayer(p)
+	if p == LP then return end
+	if p.Character then createESP(p) end
+	p.CharacterAdded:Connect(function(char)
+		pcall(function() char:WaitForChild("Humanoid", 5); char:WaitForChild("Head", 5) end)
+		task.wait(0.3); removeESP(p); createESP(p)
+	end)
+	p.CharacterRemoving:Connect(function()
+		local e = espData[p]
+		if e and e.root then e.root.Visible = false end
+	end)
+end
+
+Players.PlayerAdded:Connect(function(p) hookPlayer(p); task.delay(0.4, rescanAllPlayers) end)
+Players.PlayerRemoving:Connect(removeESP)
+for _, p in ipairs(Players:GetPlayers()) do pcall(hookPlayer, p) end
+
+LP.CharacterAdded:Connect(function()
+	task.wait(0.4)
+	D.Cam = workspace.CurrentCamera
+	D.refreshScale()
+	rescanAllPlayers()
+end)
+
+task.wait(0.2)
+rescanAllPlayers()
+
+local draggingPanel, pDragStart, pOriginPos
+local function isInteractiveHit(hit)
+	local curr = hit
+	for _ = 1, 6 do
+		if not curr then break end
+		if curr:IsA("TextButton") or curr:IsA("ImageButton") or curr:IsA("TextBox") then return true end
+		curr = curr.Parent
+	end
+	return false
+end
+
+local function beginPanelDrag(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		if not isInteractiveHit(input.Target) then
+			draggingPanel = true; pDragStart = input.Position; pOriginPos = main.Position
+		end
+	end
+end
+main.InputBegan:Connect(beginPanelDrag)
+bar.InputBegan:Connect(beginPanelDrag)
+
+local bubble = new("TextButton", {
+	Name = "CaraxisBubble",
+	Size = UDim2.fromOffset(60, 60),
+	Position = UDim2.new(1, -84, 1, -84),
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	BackgroundColor3 = PANEL2,
+	Text = "C",
+	TextColor3 = BONE,
+	Font = Enum.Font.GothamBlack,
+	TextSize = 28,
+	Visible = false,
+	AutoButtonColor = false,
+	ZIndex = 15,
+}, gui)
+round(bubble, UDim.new(1, 0))
+new("UIGradient", { Rotation = 135, Color = ColorSequence.new(RED2, PANEL2) }, bubble)
+local bubbleStroke = stroke(bubble, EMBER_L, 2, 0.12)
+label(bubble, Cfg.Version, 9, EMBER_L, Enum.Font.GothamBold, UDim2.new(0, 0, 1, -14), UDim2.new(1, 0, 0, 11), Enum.TextXAlignment.Center).ZIndex = 16
+
+local bubbleScale = new("UIScale", { Scale = 1 }, bubble)
+local function refreshBubbleScale()
+	local activeCam = workspace.CurrentCamera or D.Cam
+	local vp = activeCam and activeCam.ViewportSize or Vector2.new(1280, 720)
+	bubbleScale.Scale = math.clamp(math.min(vp.X, vp.Y) / 720, 0.85, 1.15)
+end
+refreshBubbleScale()
+if D.Cam then D.Cam:GetPropertyChangedSignal("ViewportSize"):Connect(refreshBubbleScale) end
+
+local draggingBubble, bubbleMoved, bDragStart, bOriginPos = false, false, nil, nil
+local function clampBubblePosition(pos)
+	local activeCam = workspace.CurrentCamera or D.Cam
+	local vp = activeCam and activeCam.ViewportSize or Vector2.new(1280, 720)
+	local pad = (60 * bubbleScale.Scale) * 0.5 + 8
+	return UDim2.fromOffset(
+		math.clamp(pos.X.Scale * vp.X + pos.X.Offset, pad, math.max(pad, vp.X - pad)),
+		math.clamp(pos.Y.Scale * vp.Y + pos.Y.Offset, pad, math.max(pad, vp.Y - pad))
+	)
+end
+
+local function showBubble()
+	main.Visible = false
+	bubble.Position = clampBubblePosition(bubble.Position)
+	bubble.Visible = true
+	bubbleScale.Scale = 0.2
+	tw(bubbleScale, 0.28, { Scale = 1 }, Enum.EasingStyle.Back)
+end
+
+local function restorePanel()
+	bubble.Visible = false
+	main.Visible = true
+	D.refreshScale()
+	main.Size = UDim2.fromOffset(W * D.uiScale.Scale * 0.35, H * D.uiScale.Scale * 0.35)
+	tw(main, 0.34, { Size = UDim2.fromOffset(W, H) }, Enum.EasingStyle.Back)
+end
+
+bubble.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		draggingBubble = true; bubbleMoved = false; bDragStart = input.Position; bOriginPos = clampBubblePosition(bubble.Position)
+		tw(bubbleStroke, 0.12, { Color = BONE, Transparency = 0 })
+	end
+end)
+
+D.minBtn.MouseButton1Click:Connect(showBubble)
+D.closeBtn.MouseButton1Click:Connect(function()
+	tw(main, 0.2, { Size = UDim2.fromOffset(0, 0) }).Completed:Connect(function()
+		if main and main.Size.X.Offset <= 1 then showBubble() end
+	end)
+end)
+
+UIS.InputEnded:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		draggingPanel = false
+		if draggingBubble then
+			draggingBubble = false
+			tw(bubbleStroke, 0.15, { Color = EMBER_L, Transparency = 0.12 })
+			if not bubbleMoved then restorePanel() end
+		end
+	end
+end)
+
+UIS.InputChanged:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+		if draggingPanel then
+			local d = input.Position - pDragStart
+			main.Position = UDim2.new(pOriginPos.X.Scale, pOriginPos.X.Offset + d.X, pOriginPos.Y.Scale, pOriginPos.Y.Offset + d.Y)
+		elseif draggingBubble then
+			local d = input.Position - bDragStart
+			if d.Magnitude > 6 then bubbleMoved = true end
+			bubble.Position = clampBubblePosition(UDim2.fromOffset(bOriginPos.X.Offset + d.X, bOriginPos.Y.Offset + d.Y))
+		end
+	end
+end)
+
+UIS.InputBegan:Connect(function(i, gp)
+	if not gp and i.KeyCode == Cfg.ToggleKey then
+		if main.Visible then showBubble() else restorePanel() end
+	end
+end)
+
+main.Size = UDim2.fromOffset(W * 0.85, H * 0.85)
+tw(main, 0.55, { Size = UDim2.fromOffset(W, H) }, Enum.EasingStyle.Back)
